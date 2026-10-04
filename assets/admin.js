@@ -231,7 +231,7 @@ function renderDetail() {
     '<h2 style="color:var(--gold-bright);letter-spacing:.06em;">' + escapeHtml(d.firstName + ' ' + d.lastName) + '</h2>' +
     '<div style="color:var(--muted);font-size:13px;margin-top:6px;">Submitted ' + escapeHtml(fmtDate(d.submittedAt)) + ' · via ' + escapeHtml(d.source || 'web') + '</div>' +
     '<h3 class="sec">Contact</h3><div class="d-grid">' +
-    field('Phone', d.phone) + field('Email', d.email) + '</div>' +
+    field('Phone', d.phone ? '<a href="tel:' + String(d.phone).replace(/\D/g, '') + '">' + escapeHtml(d.phone) + '</a>' : '', true) + field('Email', d.email) + '</div>' +
     '<h3 class="sec">Property</h3><div class="d-grid">' +
     field('Street', d.street) + field('City', d.city) +
     field('State', d.state) + field('Postal code', d.zip) +
