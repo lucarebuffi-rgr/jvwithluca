@@ -61,6 +61,24 @@
   #toast.ok{display:block;background:#14331f;border:1px solid #7fc97f;color:#c9ecc9;}
   @media (max-width:900px){.layout{grid-template-columns:1fr;}#deal-list{max-height:none;}}
   @media (max-width:560px){.d-grid{grid-template-columns:1fr;}}
+  /* ===== Mobile optimization (2026-10-03) ===== */
+  @media (max-width:640px){
+    .topbar{padding:12px 14px; gap:10px;}
+    .topbar h1{font-size:16px; letter-spacing:.1em;}
+    #app{padding:14px 12px;}
+    .filters{position:sticky; top:0; z-index:15; background:var(--bg); padding:10px 0; margin-bottom:12px;}
+    .fchip{padding:10px 18px; font-size:14px;}
+    #deal-list{gap:12px;}
+    .deal-card{padding:16px;}
+    .deal-card .nm{font-size:16px;}
+    .deal-card .ad{font-size:14px;}
+    .btn{padding:11px 20px; font-size:15px;}
+    .btn.sm{padding:9px 16px; font-size:14px;}
+    .pbtn{padding:11px 18px; font-size:14px;}
+    #detail{padding:20px 16px;}
+    .d-field .v{font-size:16px;}
+    #note-input{font-size:16px;}
+  }
 </style>
 </head>
 <body>
