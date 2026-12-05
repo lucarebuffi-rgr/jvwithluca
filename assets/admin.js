@@ -239,6 +239,20 @@ function renderDetail() {
     '<h3 class="sec">Numbers</h3><div class="d-grid">' +
     field('Repairs', fmtMoney(d.repairsEstimate)) + field('Zestimate', fmtMoney(d.zestimate)) +
     field('Contract close date', d.closeDate) + field('Locked up for', fmtMoney(d.contractAmount)) + '</div>' +
+    '<h3 class="sec">Underwrite</h3>' +
+    '<div id="uw-state" style="color:var(--muted);font-size:13px;margin:6px 0;">' +
+    (d.underwriterPushStatus === 'requested'
+      ? 'Sent to underwriter — pickup pending.'
+      : d.underwriterPushStatus === 'sent'
+        ? 'Pushed to underwriter ' + escapeHtml(fmtDate(d.underwriterSentAt)) + '.'
+        : 'Not sent to underwriter yet.') +
+    (d.underwriterNote ? '<div style="margin-top:4px;">Last note: ' + escapeHtml(d.underwriterNote) + '</div>' : '') +
+    '</div>' +
+    '<div class="rowbtns"><button class="btn" id="uw-open">UNDERWRITE</button></div>' +
+    '<div id="uw-composer" style="display:none;margin-top:10px;">' +
+    '<textarea id="uw-note" placeholder="Note to underwriter (optional)…"></textarea>' +
+    '<div class="rowbtns"><button class="btn sm" id="uw-send">Send to Underwriter</button>' +
+    '<button class="btn sm ghost" id="uw-cancel">Cancel</button></div></div>' +
     '<h3 class="sec">Pipeline</h3><div class="pipeline" id="pipeline"></div>' +
     '<h3 class="sec">Notes</h3><div id="notes"></div>' +
     '<textarea id="note-input" placeholder="Add a note…"></textarea>' +
@@ -255,6 +269,19 @@ function renderDetail() {
     b.addEventListener('click', () => setStatus(d, s.id));
     pl.appendChild(b);
   });
+
+  // underwrite push
+  const uwOpen = $('uw-open');
+  const uwComposer = $('uw-composer');
+  if (uwOpen) uwOpen.addEventListener('click', () => {
+    if (!requireAuth()) return;
+    uwComposer.style.display = uwComposer.style.display === 'none' ? 'block' : 'none';
+    if (uwComposer.style.display === 'block') $('uw-note').focus();
+  });
+  const uwCancel = $('uw-cancel');
+  if (uwCancel) uwCancel.addEventListener('click', () => { uwComposer.style.display = 'none'; });
+  const uwSend = $('uw-send');
+  if (uwSend) uwSend.addEventListener('click', () => sendToUnderwriter(d));
 
   // notes
   const notes = $('notes');
@@ -318,6 +345,37 @@ async function setStatus(d, statusId) {
   } catch (e) {
     console.error(e);
     showToast('Could not update status: ' + e.message, 'error');
+  }
+}
+
+async function sendToUnderwriter(d) {
+  if (!requireAuth()) return;
+  const btn = $('uw-send');
+  const note = (($('uw-note') || {}).value || '').trim();
+  const now = new Date().toISOString();
+  btn.disabled = true;
+  try {
+    const update = {
+      status: 'reviewing',
+      underwriterNote: note,
+      underwriterPushStatus: 'requested',
+      underwriterRequestedAt: now,
+      underwriterSentAt: firebase.firestore.FieldValue.delete(),
+      activity: firebase.firestore.FieldValue.arrayUnion({
+        type: 'underwrite',
+        text: 'Sent to underwriter' + (note ? ' — note: ' + note : ''),
+        at: now
+      })
+    };
+    if (note) {
+      update.notes = firebase.firestore.FieldValue.arrayUnion({ text: 'To underwriter: ' + note, at: now });
+    }
+    await db.collection('jv_deals').doc(d.id).update(update);
+    showToast('Sent to underwriter — deal moved to Reviewing.', 'ok');
+  } catch (e) {
+    console.error(e);
+    showToast('Could not send to underwriter: ' + e.message, 'error');
+    btn.disabled = false;
   }
 }
 
