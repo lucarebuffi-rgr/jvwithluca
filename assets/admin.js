@@ -239,7 +239,14 @@ function renderDetail() {
     '<h3 class="sec">Numbers</h3><div class="d-grid">' +
     field('Repairs', fmtMoney(d.repairsEstimate)) + field('Zestimate', fmtMoney(d.zestimate)) +
     field('Contract close date', d.closeDate) + field('Locked up for', fmtMoney(d.contractAmount)) + '</div>' +
-    '<h3 class="sec">Underwrite</h3>' +
+    (d.status === 'accepted'
+      ? '<h3 class="sec">Disposition</h3>' +
+        '<div style="color:var(--muted);font-size:13px;margin:6px 0;">' +
+        (d.dispoDealId ? 'In Dispo Hub — buyer search queued.' : 'Accepted. Send this deal to Dispo Hub and start the buyer search.') +
+        '</div>' +
+        '<div class="rowbtns"><button class="btn" id="sfb-open"' + (d.dispoDealId ? ' disabled' : '') + '>' +
+        (d.dispoDealId ? 'IN DISPO HUB ✓' : 'SEARCH FOR BUYERS') + '</button></div>'
+      : '<h3 class="sec">Underwrite</h3>' +
     '<div id="uw-state" style="color:var(--muted);font-size:13px;margin:6px 0;">' +
     (d.underwriterPushStatus === 'requested'
       ? 'Sent to underwriter — pickup pending.'
@@ -252,7 +259,7 @@ function renderDetail() {
     '<div id="uw-composer" style="display:none;margin-top:10px;">' +
     '<textarea id="uw-note" rows="3" placeholder="Note to underwriter (optional)…" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.35);border-radius:10px;padding:10px 12px;color:#f5efe3;font:inherit;font-size:14px;line-height:1.45;resize:vertical;outline:none"></textarea>' +
     '<div class="rowbtns"><button class="btn sm" id="uw-send">Send to Underwriter</button>' +
-    '<button class="btn sm ghost" id="uw-cancel">Cancel</button></div></div>' +
+    '<button class="btn sm ghost" id="uw-cancel">Cancel</button></div></div>') +
     '<h3 class="sec">Pipeline</h3><div class="pipeline" id="pipeline"></div>' +
     '<h3 class="sec">Notes</h3><div id="notes"></div>' +
     '<textarea id="note-input" placeholder="Add a note…"></textarea>' +
@@ -282,6 +289,8 @@ function renderDetail() {
   if (uwCancel) uwCancel.addEventListener('click', () => { uwComposer.style.display = 'none'; });
   const uwSend = $('uw-send');
   if (uwSend) uwSend.addEventListener('click', () => sendToUnderwriter(d));
+  const sfbOpen = $('sfb-open');
+  if (sfbOpen) sfbOpen.addEventListener('click', () => searchForBuyers(d));
 
   // notes
   const notes = $('notes');
@@ -375,6 +384,55 @@ async function sendToUnderwriter(d) {
   } catch (e) {
     console.error(e);
     showToast('Could not send to underwriter: ' + e.message, 'error');
+    btn.disabled = false;
+  }
+}
+
+
+async function searchForBuyers(d) {
+  if (!requireAuth()) return;
+  if (d.dispoDealId) { showToast('Already in Dispo Hub.', 'ok'); return; }
+  const btn = $('sfb-open');
+  btn.disabled = true;
+  const now = new Date().toISOString();
+  try {
+    const fresh = await db.collection('jv_deals').doc(d.id).get();
+    if (fresh.exists && fresh.data().dispoDealId) {
+      showToast('Already in Dispo Hub.', 'ok');
+      return;
+    }
+    const notesText = (d.notes || []).map(n => n.text).join('\n\n');
+    const isLand = /\b(lot|land|vacant)\b/i.test(notesText + ' ' + (d.underwriterNote || ''));
+    const propertyType = isLand ? 'Land' : 'Single Family';
+    const address = [d.street, d.city, d.state, d.zip].filter(Boolean).join(', ');
+    const dealRef = await db.collection('dispoDeals').add({
+      address: d.street || '', city: d.city || '', state: d.state || '', zip: d.zip || '', county: '',
+      propertyType, beds: '', baths: '', sqft: '', yearBuilt: '', lotSize: '',
+      contractPrice: d.contractAmount || '', arv: '', rehabFlip: d.repairsEstimate || '', rehabRentReady: '',
+      rentLow: '', rentHigh: '', askPrice: '', assignmentFee: '', closeByDate: d.closeDate || '',
+      sellerName: ((d.firstName || '') + ' ' + (d.lastName || '')).trim(), sellerPhone: d.phone || '',
+      notes: notesText, driveFolderUrl: d.picturesLink || '',
+      headline: 'JV deal — ' + ((d.firstName || '') + ' ' + (d.lastName || '')).trim(),
+      slug: (d.street || '').replace(/[^a-zA-Z0-9]/g, ''),
+      stage: 'under_contract', source: 'JV CRM', jvDealId: d.id,
+      createdAt: now, updatedAt: now
+    });
+    const searchRef = await db.collection('dispoBuyerSearches').add({
+      address, propertyTypes: [propertyType], radiusMiles: 0.5, monthsBack: 12,
+      notes: 'JV deal from JV CRM (accepted). Underwriter card is in the deal notes.',
+      status: 'queued', lat: '', lng: '', dealId: dealRef.id, createdAt: now
+    });
+    await db.collection('jv_deals').doc(d.id).update({
+      dispoDealId: dealRef.id,
+      dispoSearchId: searchRef.id,
+      activity: firebase.firestore.FieldValue.arrayUnion({
+        type: 'dispo', text: 'Added to Dispo Hub — buyer search queued', at: now
+      })
+    });
+    showToast('In Dispo Hub — buyer search queued.', 'ok');
+  } catch (e) {
+    console.error(e);
+    showToast('Could not send to Dispo Hub: ' + e.message, 'error');
     btn.disabled = false;
   }
 }
