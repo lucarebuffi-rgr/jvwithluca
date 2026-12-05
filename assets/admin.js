@@ -250,7 +250,7 @@ function renderDetail() {
     '</div>' +
     '<div class="rowbtns"><button class="btn" id="uw-open">UNDERWRITE</button></div>' +
     '<div id="uw-composer" style="display:none;margin-top:10px;">' +
-    '<textarea id="uw-note" placeholder="Note to underwriter (optional)…"></textarea>' +
+    '<textarea id="uw-note" rows="3" placeholder="Note to underwriter (optional)…" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.35);border-radius:10px;padding:10px 12px;color:#f5efe3;font:inherit;font-size:14px;line-height:1.45;resize:vertical;outline:none"></textarea>' +
     '<div class="rowbtns"><button class="btn sm" id="uw-send">Send to Underwriter</button>' +
     '<button class="btn sm ghost" id="uw-cancel">Cancel</button></div></div>' +
     '<h3 class="sec">Pipeline</h3><div class="pipeline" id="pipeline"></div>' +
