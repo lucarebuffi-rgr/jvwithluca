@@ -259,7 +259,16 @@ function renderDetail() {
     '<div id="uw-composer" style="display:none;margin-top:10px;">' +
     '<textarea id="uw-note" rows="3" placeholder="Note to underwriter (optional)…" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.35);border-radius:10px;padding:10px 12px;color:#f5efe3;font:inherit;font-size:14px;line-height:1.45;resize:vertical;outline:none"></textarea>' +
     '<div class="rowbtns"><button class="btn sm" id="uw-send">Send to Underwriter</button>' +
-    '<button class="btn sm ghost" id="uw-cancel">Cancel</button></div></div>' : '') +
+    '<button class="btn sm ghost" id="uw-cancel">Cancel</button></div></div>'
+      : d.status === 'new'
+        ? '<h3 class="sec">Next step</h3>' +
+          '<div style="color:var(--muted);font-size:13px;margin:6px 0;">New deal. Move it to Reviewing when you are ready to underwrite it.</div>' +
+          '<div class="rowbtns"><button class="btn" id="move-reviewing">MOVE TO REVIEWING</button></div>'
+        : d.status === 'vetted'
+          ? '<h3 class="sec">Next step</h3>' +
+            '<div style="color:var(--muted);font-size:13px;margin:6px 0;">Underwrite complete — the card is in the notes below. Accept the deal to move forward.</div>' +
+            '<div class="rowbtns"><button class="btn" id="accept-deal">ACCEPT DEAL</button></div>'
+          : '') +
     '<h3 class="sec">Pipeline</h3><div class="pipeline" id="pipeline"></div>' +
     '<h3 class="sec">Notes</h3><div id="notes"></div>' +
     '<textarea id="note-input" placeholder="Add a note…"></textarea>' +
@@ -291,6 +300,10 @@ function renderDetail() {
   if (uwSend) uwSend.addEventListener('click', () => sendToUnderwriter(d));
   const sfbOpen = $('sfb-open');
   if (sfbOpen) sfbOpen.addEventListener('click', () => searchForBuyers(d));
+  const moveReviewing = $('move-reviewing');
+  if (moveReviewing) moveReviewing.addEventListener('click', () => setStatus(d, 'reviewing'));
+  const acceptDeal = $('accept-deal');
+  if (acceptDeal) acceptDeal.addEventListener('click', () => setStatus(d, 'accepted'));
 
   // notes
   const notes = $('notes');
