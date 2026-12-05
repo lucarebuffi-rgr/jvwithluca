@@ -246,7 +246,7 @@ function renderDetail() {
         '</div>' +
         '<div class="rowbtns"><button class="btn" id="sfb-open"' + (d.dispoDealId ? ' disabled' : '') + '>' +
         (d.dispoDealId ? 'IN DISPO HUB ✓' : 'SEARCH FOR BUYERS') + '</button></div>'
-      : '<h3 class="sec">Underwrite</h3>' +
+      : d.status === 'reviewing' ? '<h3 class="sec">Underwrite</h3>' +
     '<div id="uw-state" style="color:var(--muted);font-size:13px;margin:6px 0;">' +
     (d.underwriterPushStatus === 'requested'
       ? 'Sent to underwriter — pickup pending.'
@@ -259,7 +259,7 @@ function renderDetail() {
     '<div id="uw-composer" style="display:none;margin-top:10px;">' +
     '<textarea id="uw-note" rows="3" placeholder="Note to underwriter (optional)…" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.35);border-radius:10px;padding:10px 12px;color:#f5efe3;font:inherit;font-size:14px;line-height:1.45;resize:vertical;outline:none"></textarea>' +
     '<div class="rowbtns"><button class="btn sm" id="uw-send">Send to Underwriter</button>' +
-    '<button class="btn sm ghost" id="uw-cancel">Cancel</button></div></div>') +
+    '<button class="btn sm ghost" id="uw-cancel">Cancel</button></div></div>' : '') +
     '<h3 class="sec">Pipeline</h3><div class="pipeline" id="pipeline"></div>' +
     '<h3 class="sec">Notes</h3><div id="notes"></div>' +
     '<textarea id="note-input" placeholder="Add a note…"></textarea>' +
