@@ -375,6 +375,25 @@ function renderDetail() {
     try{await navigator.clipboard.writeText(cleanNoteText(n.text));showToast('Copied — paste it to the wholesaler','ok');}
     catch(e){showToast('Copy failed — select the text manually','error');}
   }));
+
+  notes.querySelectorAll('.copy-img').forEach(b=>b.addEventListener('click',async()=>{
+    const card=b.closest('.note'); const foot=card.querySelector('.note-foot');
+    b.disabled=true; const old=b.textContent; b.textContent='Making image…';
+    try{
+      foot.style.visibility='hidden';
+      const canvas=await html2canvas(card,{backgroundColor:'#0e1e35',scale:2,useCORS:true});
+      foot.style.visibility='';
+      const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+      try{
+        await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+        showToast('Image copied — paste it anywhere','ok');
+      }catch(e){
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='jv-underwrite.png';a.click();
+        showToast('Clipboard blocked — image downloaded instead','ok');
+      }
+    }catch(e){foot.style.visibility='';showToast('Image failed — screenshot the card instead','error');}
+    b.disabled=false;b.textContent=old;
+  }));
   $('add-note').addEventListener('click', () => addNote(d));
 
   // activity
