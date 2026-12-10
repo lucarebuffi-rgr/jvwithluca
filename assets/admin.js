@@ -128,6 +128,62 @@ function showToast(text, kind) {
   showToast._h = setTimeout(() => { t.className = ''; t.textContent = ''; }, 4200);
 }
 
+
+/* ---- pretty note rendering (underwrite cards shared with wholesalers) ---- */
+function inlineMd(t){return escapeHtml(t).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');}
+function isTableRow(l){return /^\s*\|.*\|\s*$/.test(l);}
+function tableCells(l){return l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());}
+function isTableSep(l){return isTableRow(l)&&tableCells(l).every(c=>/^:?-{2,}:?$/.test(c));}
+function renderNote(text){
+  const lines=String(text||'').split(/\r?\n/);
+  const isUw=/Verdict:/.test(text)||/^\*\*JV\b/m.test(text);
+  let html='',i=0,verdictDone=false;
+  while(i<lines.length){
+    const line=lines[i].trim();
+    if(!line){i++;continue;}
+    // title
+    if(/^\*\*JV\b/.test(line)){html+='<div class="uw-title">🏠 '+inlineMd(line.replace(/^\*\*|\*\*$/g,''))+'</div>';i++;continue;}
+    // verdict callout
+    if(/^Verdict:/i.test(line)&&!verdictDone){
+      const v=line.replace(/^Verdict:\s*/i,'');
+      const bad=/\b(pass|no deal|walk|reject)/i.test(v), good=/\b(buy|go|accept|strong|yes)\b/i.test(v)&&!bad;
+      html+='<div class="uw-verdict '+(bad?'bad':good?'good':'warn')+'"><span class="uw-verdict-tag">VERDICT</span><div>'+inlineMd(v)+'</div></div>';
+      verdictDone=true;i++;continue;
+    }
+    // tables: first KPI table -> tiles, later tables -> styled table
+    if(isTableRow(line)&&i+1<lines.length&&isTableSep(lines[i+1])){
+      const head=tableCells(line);i+=2;const rows=[];
+      while(i<lines.length&&isTableRow(lines[i].trim())){rows.push(tableCells(lines[i].trim()));i++;}
+      const kpi=head.some(h=>/ARV|As-Is|Contract Target|Investor Max/i.test(h));
+      if(kpi&&rows.length===1){
+        html+='<div class="uw-kpis">'+head.map((h,j)=>{
+          const hot=/Contract Target/i.test(h), max=/^Max$/i.test(h);
+          return '<div class="uw-kpi'+(hot?' hot':max?' max':'')+'"><div class="uw-kpi-k">'+escapeHtml(h)+'</div><div class="uw-kpi-v">'+inlineMd(rows[0][j]||'—')+'</div></div>';
+        }).join('')+'</div>';
+      }else{
+        html+='<div class="uw-tablewrap"><table class="uw-table"><thead><tr>'+head.map(h=>'<th>'+inlineMd(h)+'</th>').join('')+'</tr></thead><tbody>'+
+          rows.map(r=>'<tr>'+head.map((_,j)=>'<td>'+inlineMd(r[j]||'')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+      }
+      continue;
+    }
+    // section label e.g. Comp trail ...: / Watch:
+    if(/^(Comp trail|Watch|Notes?|Risks?|Next steps?)\b.*:$/i.test(line)){
+      html+='<div class="uw-sec">'+inlineMd(line.replace(/:$/,''))+'</div>';i++;continue;
+    }
+    // bullets
+    if(/^[-•]\s+/.test(line)){
+      html+='<ul class="uw-list">';
+      while(i<lines.length&&/^[-•]\s+/.test(lines[i].trim())){html+='<li>'+inlineMd(lines[i].trim().replace(/^[-•]\s+/,''))+'</li>';i++;}
+      html+='</ul>';continue;
+    }
+    html+='<p class="uw-p">'+inlineMd(line)+'</p>';i++;
+  }
+  return isUw?'<div class="uw-card">'+html+'</div>':html;
+}
+function cleanNoteText(text){
+  return String(text||'').replace(/\*\*/g,'').replace(/^\|[\s|:-]+\|$/gm,'').trim();
+}
+
 const STATUSES = [
   { id: 'new', label: 'New' },
   { id: 'reviewing', label: 'Reviewing' },
@@ -309,9 +365,16 @@ function renderDetail() {
   const notes = $('notes');
   const noteList = d.notes || [];
   notes.innerHTML = noteList.length
-    ? noteList.slice().reverse().map(n =>
-        '<div class="note">' + escapeHtml(n.text) + '<div class="t">' + escapeHtml(fmtDate(n.at)) + '</div></div>').join('')
+    ? noteList.slice().reverse().map((n,idx) =>
+        '<div class="note">' + renderNote(n.text) +
+        '<div class="note-foot"><span class="t">' + escapeHtml(fmtDate(n.at)) + '</span>' +
+        '<button class="btn sm ghost copy-note" data-idx="' + idx + '">📋 Copy for wholesaler</button></div></div>').join('')
     : '<div style="color:var(--muted);font-size:13px;">No notes yet.</div>';
+  notes.querySelectorAll('.copy-note').forEach(b=>b.addEventListener('click',async()=>{
+    const n=noteList.slice().reverse()[Number(b.dataset.idx)];
+    try{await navigator.clipboard.writeText(cleanNoteText(n.text));showToast('Copied — paste it to the wholesaler','ok');}
+    catch(e){showToast('Copy failed — select the text manually','error');}
+  }));
   $('add-note').addEventListener('click', () => addNote(d));
 
   // activity
